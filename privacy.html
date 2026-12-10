@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy — BillKit</title>
+<meta name="description" content="BillKit collects no personal data on its servers. All invoices, clients and settings live in your browser's localStorage. Read the full privacy policy.">
+<style>
+  :root{--ink:#0F172A;--ink2:#334155;--muted:#64748B;--line:#E2E8F0;--brand:#0F766E;--night:#0B1220;--ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif}
+  *{box-sizing:border-box}html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--ui);color:var(--ink);background:#fff;font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand)}
+  .wrap{width:min(820px,calc(100% - 36px));margin-inline:auto}
+  header{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:10}
+  .nav{height:66px;display:flex;align-items:center;justify-content:space-between}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.03em;color:var(--ink)}
+  .logo-mark{width:28px;height:28px;border-radius:7px;background:var(--night);color:#fff;display:grid;place-items:center;font-size:15px}
+  .back{font-size:13px;font-weight:650;color:var(--muted)}
+  .back:hover{color:var(--brand)}
+  .hero{background:var(--night);color:#fff;padding:56px 0 50px}
+  .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#2DD4BF}
+  h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em;line-height:1.15;margin:14px 0 10px}
+  .hero p{color:#B8C5D4;font-size:14px;margin:0}
+  main{padding:46px 0 80px}
+  .doc h2{font-size:20px;letter-spacing:-.02em;margin:38px 0 12px;padding-top:10px}
+  .doc h2:first-child{margin-top:0}
+  .doc p,.doc li{color:var(--ink2)}
+  .doc ul,.doc ol{padding-left:22px;margin:10px 0}
+  .doc li{margin:7px 0}
+  .callout{background:#F0FDFA;border:1px solid #99F6E4;border-left:4px solid var(--brand);border-radius:9px;padding:16px 18px;margin:22px 0}
+  .callout p{margin:0;font-size:14px}
+  .meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:6px}
+  .meta span{background:#F8FAFC;border:1px solid var(--line);border-radius:6px;padding:5px 10px}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+  th{background:#F8FAFC;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  tr:last-child td{border-bottom:0}
+  footer{background:#080E19;color:#94A3B8;padding:34px 0;font-size:12.5px}
+  .foot{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+  .foot a{color:#CBD5E1;margin-left:16px}
+  .foot a:hover{color:#2DD4BF}
+  @media(max-width:600px){.foot a{display:block;margin:6px 0 0}.hero{padding:42px 0 38px}main{padding:34px 0 60px}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <a href="index.html" class="logo"><span class="logo-mark">B</span> BillKit</a>
+  <a class="back" href="index.html">← Back to BillKit</a>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <div class="eyebrow">Legal</div>
+  <h1>Privacy Policy</h1>
+  <p>We don't have your invoices. We never did.</p>
+</div></section>
+
+<main><div class="wrap doc">
+  <div class="meta"><span>Effective: December 8, 2026</span><span>No server data collection</span><span>Questions: support@billkit.app</span></div>
+
+  <div class="callout"><p><strong>In short:</strong> BillKit has no backend. It does not send your name, email, clients, invoices, settings or usage to any server. There are no analytics, no tracking pixels, no cookies and no accounts. Everything you type stays in your own browser.</p></div>
+
+  <h2>1. Information we collect</h2>
+  <p><strong>On this website:</strong> nothing. The landing page is a static page. We do not run analytics, advertising trackers, session replay or fingerprinting on it.</p>
+  <p><strong>In the application:</strong> BillKit stores data locally on your device only. The table below describes what is stored and where.</p>
+  <table>
+    <thead><tr><th>Data</th><th>Where it goes</th><th>Sent anywhere?</th></tr></thead>
+    <tbody>
+      <tr><td>Business profile (name, email, address, tax ID, payment instructions)</td><td>Browser localStorage</td><td>No</td></tr>
+      <tr><td>Client book (names, emails, addresses, tax IDs)</td><td>Browser localStorage</td><td>No</td></tr>
+      <tr><td>Invoices, quotes, line items and notes</td><td>Browser localStorage</td><td>No</td></tr>
+      <tr><td>Settings (currency, accent color, numbering)</td><td>Browser localStorage</td><td>No</td></tr>
+      <tr><td>JSON backups you export</td><td>A file you choose to download</td><td>Only if you upload it yourself</td></tr>
+    </tbody>
+  </table>
+  <p>The demo on the landing page uses a separate storage key so it cannot read or overwrite your paid app data.</p>
+
+  <h2>2. Why localStorage is used</h2>
+  <p>Browser <code>localStorage</code> is the only persistence mechanism BillKit uses. It exists so you don't have to retype your business details and can keep a history of documents between sessions. It is keyed to the origin the app is opened from and cannot be read by other websites.</p>
+
+  <h2>3. What we do not do</h2>
+  <ul>
+    <li>No server, database, API or telemetry endpoint.</li>
+    <li>No account, login, email capture or mailing list inside the app.</li>
+    <li>No cookies, advertising IDs, analytics or third-party scripts in the app.</li>
+    <li>No selling, sharing or disclosing your business information.</li>
+    <li>No AI processing of your document contents.</li>
+  </ul>
+
+  <h2>4. Payment processing</h2>
+  <p>Purchases are handled by <strong>Paddle</strong>, our payment provider. When you buy BillKit, Paddle collects the payment details required to complete the transaction, and its own privacy policy applies to that processing. We receive only the minimum order information needed to support your purchase — typically an order ID, product purchased, price and a contact email from the receipt. Please review <a href="https://www.paddle.com/legal/privacy" target="_blank" rel="noopener">Paddle's privacy policy</a> for their practices.</p>
+  <p>BillKit itself never sees or stores your card details. There is no payment code inside the downloadable application.</p>
+
+  <h2>5. External resources</h2>
+  <p>The standalone app uses only system fonts and makes no external requests. The landing page loads Paddle's checkout script from <code>cdn.paddle.com</code> to enable purchases; that script is subject to Paddle's own policies. The Ledgerly link in the footer is a plain outbound link.</p>
+
+  <h2>6. Your control and data removal</h2>
+  <p>Because data is local, you are in full control:</p>
+  <ul>
+    <li>Use <strong>Export JSON Backup</strong> in the app to save a portable copy of your data.</li>
+    <li>Use <strong>Clear / Blank</strong> in the editor to reset the current draft while keeping saved clients and history. Use <strong>Clear All Data</strong> in the Data, History &amp; Backup panel to erase stored documents, clients and profile from that browser.</li>
+    <li>Clear site data for this page in your browser settings to remove everything at once.</li>
+    <li>Delete any JSON backup files you no longer need.</li>
+  </ul>
+  <p>Once cleared, data cannot be recovered unless you have a backup. We cannot restore it for you because we never had it.</p>
+
+  <h2>7. Children</h2>
+  <p>BillKit is a business tool intended for adults. It is not directed at children, and we do not knowingly collect information from anyone under 16.</p>
+
+  <h2>8. Changes to this policy</h2>
+  <p>If this policy changes, we will update the effective date at the top of this page. Because the product has no account system, no notification will be sent; please review the page periodically.</p>
+
+  <h2>9. Contact</h2>
+  <p>Privacy questions: <a href="mailto:support@billkit.app">support@billkit.app</a>.</p>
+</div></main>
+
+<footer><div class="wrap foot">
+  <span>© 2026 BillKit. Your data stays on your device.</span>
+  <span><a href="index.html">Home</a><a href="terms.html">Terms</a><a href="refund.html">Refunds</a></span>
+</div></footer>
+</body>
+</html>
