@@ -180,9 +180,9 @@
   #foot-r button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; letter-spacing: inherit; padding: 2px 0; border-bottom: 1px solid transparent; }
   #foot-r button:hover { color: var(--gold-2); border-bottom-color: var(--gold-dim); }
   /* legal footer links */
-  #legal { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 14; display: flex; gap: 16px; align-items: center; white-space: nowrap; font-size: 9px; letter-spacing: .08em; color: var(--ink-faint); }
-  #legal a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 1px; }
-  #legal a:hover { color: var(--gold-2); border-bottom-color: var(--gold-dim); }
+  #legal { position: fixed; left: 26px; top: 58px; z-index: 14; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 42vw; }
+  #legal a { display: inline-block; font: 500 10px/1 var(--sans); letter-spacing: .06em; color: var(--gold-2); text-decoration: none; padding: 6px 10px; border: 1px solid var(--gold-dim); border-radius: 999px; background: rgba(10,24,17,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all .2s ease; }
+  #legal a:hover { color: #2b2110; background: var(--gold-2); border-color: var(--gold-2); }
 
   /* Free Edition watermark */
   #wm { position: fixed; left: 26px; bottom: 46px; z-index: 12; pointer-events: none; user-select: none; font-family: var(--serif); font-size: 12px; letter-spacing: .26em; text-transform: uppercase; color: rgba(247, 227, 176, .42); text-shadow: 0 1px 10px rgba(0,0,0,.6); }
@@ -250,7 +250,8 @@
     #hero h1 { font-size: 28px; }
     #hero p.sub, #hero .meta, #avatars { display: none; }
     #foot-l, #foot-r, #hud, #brand .en { display: none; }
-    #legal { bottom: 66px; gap: 12px; font-size: 8px; }
+    #legal { left: 14px; top: 56px; gap: 6px; max-width: 60vw; }
+    #legal a { font-size: 9px; padding: 5px 8px; }
     #topbar { top: 14px; left: 14px; right: 12px; }
     #topbtns { flex-wrap: wrap; justify-content: flex-end; max-width: 220px; gap: 5px; }
     .pill { padding: 7px 10px; font-size: 10.5px; }
