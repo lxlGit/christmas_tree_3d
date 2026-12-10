@@ -677,7 +677,18 @@ async function startGesture() {
   try {
     if (!navigator.mediaDevices) throw new Error('Camera access is unavailable here. Open this page over https or localhost.');
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-    video.srcObject = stream; await video.play();
+    video.srcObject = stream;
+    video.muted = true; video.playsInline = true;
+    // Chrome can reject play() with AbortError when a newer load request supersedes it.
+    // The stream is already attached, so tolerate that case and just wait for readiness.
+    try { await video.play(); }
+    catch (e) { if (e && e.name === 'AbortError') { /* stream still attached; ignore */ } else throw e; }
+    if (video.readyState < 1) {
+      await new Promise((resolve, reject) => {
+        const to = setTimeout(() => reject(new Error('Camera stream did not become ready')), 5000);
+        video.addEventListener('loadedmetadata', () => { clearTimeout(to); resolve(); }, { once: true });
+      });
+    }
     if (!hands) {
       if (!window.Hands) throw new Error('The gesture engine failed to load. Please refresh the page.');
       if (!mpReady) mpReady = preloadMediaPipe();
