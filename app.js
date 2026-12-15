@@ -648,7 +648,15 @@ function updateFocus(dt) {
    and the CPU delegate keeps it working on iOS Safari and Android Chrome. */
 const video = $('#cam-video'), overlay = $('#cam-overlay'), octx = overlay.getContext('2d');
 const CAM_OFF_HTML = $('#cam-off').innerHTML;
-let handLandmarker = null, camOn = false, handsBusy = false, latMs = 0, lastTs = 0, visionReady = null;
+let handLandmarker = null, camOn = false, handsBusy = false, latMs = 0, lastTs = 0, visionReady = null, preloadPromise = null;
+
+function showCamStatus(text) {
+  const off = $('#cam-off');
+  off.textContent = text;
+  $('#cam').classList.remove('error');
+  $('#cam').classList.add('loading');
+}
+function clearCamStatus() { $('#cam').classList.remove('loading'); }
 
 function showCamError(msg, ms = 3500) {
   const off = $('#cam-off');
@@ -688,6 +696,21 @@ async function createHandLandmarker() {
     catch (e2) { throw e1; }
   }
 }
+/* Download and compile the ~17MB wasm + model while the visitor is still
+   looking at the tree, so tapping Gesture does not start a cold 25s load. */
+function preloadGestureEngine() {
+  if (handLandmarker) return Promise.resolve(handLandmarker);
+  if (preloadPromise) return preloadPromise;
+  preloadPromise = createHandLandmarker()
+    .then((h) => { handLandmarker = h; clearCamStatus(); return h; })
+    .catch((e) => { preloadPromise = null; visionReady = null; console.warn('[gesture] preload failed', e); throw e; });
+  return preloadPromise;
+}
+function scheduleGesturePreload() {
+  const go = () => setTimeout(() => { preloadGestureEngine().catch(() => {}); }, 0);
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 5000 });
+  else setTimeout(go, 2500);
+}
 async function startGesture() {
   if (camOn) return;
   try {
@@ -716,8 +739,16 @@ async function startGesture() {
       });
     }
     if (!handLandmarker) {
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Gesture model took too long to load')), 25000));
-      handLandmarker = await Promise.race([createHandLandmarker(), timeout]);
+      showCamStatus('Loading gesture engine…');
+      let to, seconds = 0;
+      const timeout = new Promise((_, reject) => { to = setTimeout(() => reject(new Error('model-timeout')), 90000); });
+      const ticker = setInterval(() => { seconds += 5; if (!handLandmarker) showCamStatus('Loading gesture engine… ' + seconds + 's'); }, 5000);
+      try { handLandmarker = await Promise.race([preloadGestureEngine(), timeout]); }
+      catch (e) {
+        if (e && e.message === 'model-timeout') { preloadPromise = null; visionReady = null; }
+        throw e;
+      }
+      finally { clearTimeout(to); clearInterval(ticker); clearCamStatus(); }
     }
     camOn = true; sendErr = 0;
     $('#cam').classList.remove('error');
@@ -726,7 +757,8 @@ async function startGesture() {
     $('#legend').classList.remove('hide');
     toast('Gesture control is live');
   } catch (e) {
-    const msg = (e && e.name === 'NotAllowedError') ? 'Camera permission denied. Allow camera access in your browser settings.'
+    const msg = (e && e.message === 'model-timeout') ? 'Gesture engine is loading slowly. Tap to retry — mobile data may need a minute.'
+      : (e && e.name === 'NotAllowedError') ? 'Camera permission denied. Allow camera access in your browser settings.'
       : (e && e.name === 'NotFoundError') ? 'No camera found on this device.'
       : (e && e.name === 'NotReadableError') ? 'Camera is in use by another app. Close it and try again.'
       : 'Gesture setup failed: ' + (e && e.message ? e.message : e);
@@ -1338,7 +1370,7 @@ function boot() {
   requestAnimationFrame((t) => {
     last = t; tick(t); bar.style.width = '100%';
     if (hp.has('card')) { openCard(cards[+hp.get('card')]); FS.t = 1; }
-    setTimeout(() => $('#loader').classList.add('done'), 350);
+    setTimeout(() => { $('#loader').classList.add('done'); scheduleGesturePreload(); }, 350);
   });
 }
 injectEditionUI();

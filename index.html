@@ -169,6 +169,7 @@
     background: #0a0f18; box-shadow: 0 12px 44px rgba(0,0,0,.6); transition: all .3s ease;
   }
   #cam.big { width: 300px; }
+  #cam.loading { border-color: rgba(233,205,143,.6); box-shadow: 0 0 26px rgba(233,205,143,.18), 0 12px 44px rgba(0,0,0,.6); }
   #cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
   #cam canvas { z-index: 2; }
   #cam .tip { position: absolute; left: 8px; bottom: 7px; z-index: 3; font-size: 9.5px; letter-spacing: .1em; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.9); opacity: .9; }
@@ -280,7 +281,7 @@
     #nav { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     #nav button { flex: 0 0 44px; width: 44px; min-height: 46px; font-size: 8px; padding: 8px 0 7px; letter-spacing: 0; }
     #cam { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: 108px; }
-    #cam.big, #cam.error { width: 190px; }
+    #cam.big, #cam.error, #cam.loading { width: 190px; }
     #cam .off { font-size: 9.5px; line-height: 1.5; letter-spacing: 0; padding: 0 8px; }
     #cam .off b { font-size: 15px; margin-bottom: 3px; }
     #cam .off .cam-hint { display: none; }
