@@ -177,6 +177,13 @@ const STAR_POS = { tree: [0, BASE_Y + TREE_H + 0.45, 0], galaxy: [0, 0.2, 0], wr
 const STAR_SCALE = { tree: 1, galaxy: 0.55, wreath: 0.8, heart: 0.8, gift: 0.9, spiral: 0.7, ring: 0.75 };
 
 /* ---------------------------------------------------------------- Global state */
+/* Mobile detection: phones/tablets start with a lighter scene so the tree stays
+   smooth and gesture inference has headroom. Desktop keeps the full quality. */
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+const IS_PHONE = IS_TOUCH && Math.min(window.innerWidth, window.innerHeight) < 820;
+const DEFAULT_PARTICLES = IS_PHONE ? 20000 : (IS_TOUCH ? 50000 : 90000);
+const MAX_DPR = IS_TOUCH ? 1.5 : 2;
+
 const S = {
   shape: 0, weights: new Array(NS).fill(0), wTarget: new Array(NS).fill(0),
   spread: 0, spreadTarget: 0, burst: 0,
@@ -186,7 +193,7 @@ const S = {
     camSize: 110, exposure: 100, cursorSpeed: 35, photoCount: IS_PAID ? 14 : 6, rotSpeed: 21, palette: 'warm',
     bloom: 126, ambient: 141, dream: 113, twinkle: 99, photoSize: 40,
     showTree: true, showDeco: true, showGift: true, showPhoto: true, showStar: true, showSnow: true, showWish: true, showHalo: true,
-    particles: 90000, autoQuality: true, mouseCtl: true, touchCtl: true,
+    particles: DEFAULT_PARTICLES, autoQuality: true, mouseCtl: true, touchCtl: true,
   },
   memory: false, memoryTimer: 0, uiHidden: false,
   focused: null,
@@ -197,7 +204,7 @@ S.weights[0] = 1; S.wTarget[0] = 1;
 /* ---------------------------------------------------------------- Renderer */
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.8;
@@ -635,79 +642,60 @@ function updateFocus(dt) {
 }
 
 /* ---------------------------------------------------------------- Camera preview + gestures */
+/* Uses the modern MediaPipe Tasks Vision HandLandmarker instead of the legacy
+   @mediapipe/hands solution. The legacy engine preloaded ~24MB into blob URLs and
+   used a worker, which fails on many mobile browsers. All assets here are local
+   and the CPU delegate keeps it working on iOS Safari and Android Chrome. */
 const video = $('#cam-video'), overlay = $('#cam-overlay'), octx = overlay.getContext('2d');
-let hands = null, camOn = false, handsBusy = false, latMs = 0;
+let handLandmarker = null, camOn = false, handsBusy = false, latMs = 0, lastTs = 0, visionReady = null;
 const G = { gesture: 'none', buf: [], cooldown: 0, pinch0: 0, zoom0: 1, handX: 0, lastDiscrete: '', stable: 0 };
 const GESTURE_NAME = { none: '—', open: 'Open · Scatter', fist: 'Fist · Gather', victory: 'Peace · Next shape', three: 'Three · Previous shape', point: 'Point · Zoom in', pinch: 'Pinch · Zoom', thumb: '—', six: 'Shaka · Music', rock: 'Rock · Open a photo' };
-/* MediaPipe preload: read every model file into a blob before handing it to the engine,
-   so relative paths, MIME types and timing races can never break the load */
-const MP_BASE = './vendor/mediapipe/hands/';
-const MP_FILES = [
-  'hands_solution_simd_wasm_bin.js', 'hands_solution_simd_wasm_bin.wasm',
-  'hands_solution_wasm_bin.js', 'hands_solution_wasm_bin.wasm',
-  'hands_solution_packed_assets_loader.js', 'hands_solution_packed_assets.data',
-  'hands.binarypb', 'hand_landmark_full.tflite', 'hand_landmark_lite.tflite',
-];
-const mpBlob = {};
-async function preloadMediaPipe(onProg) {
-  let done = 0;
-  await Promise.all(MP_FILES.map(async (f) => {
-    let r;
-    try { r = await fetch(MP_BASE + f, { cache: 'force-cache' }); }
-    catch (e) { throw new Error('Network error while loading ' + f); }
-    if (!r.ok) throw new Error(f + ' could not be loaded (HTTP ' + r.status + '). Please refresh the page.');
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength === 0) throw new Error(f + ' came back empty. The file may be blocked by your network.');
-    if (f.endsWith('.wasm')) {
-      const head = new Uint8Array(buf, 0, 4);
-      if (head[0] !== 0x00 || head[1] !== 0x61) throw new Error(f + ' failed verification (not a valid WebAssembly module).');
-    }
-    if (f.endsWith('.data')) {
-      const head = new Uint8Array(buf, 0, 4);
-      if (head[0] !== 0x4c || head[1] !== 0x65) throw new Error(f + ' failed verification (not a valid model bundle).');
-    }
-    const type = f.endsWith('.wasm') ? 'application/wasm' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream';
-    mpBlob[f] = URL.createObjectURL(new Blob([buf], { type }));
-    onProg && onProg(++done / MP_FILES.length);
-  }));
+
+async function loadVision() {
+  const base = document.baseURI;
+  const url = new URL('vendor/mediapipe/vision_bundle.mjs', base).href;
+  const mod = await import(url);
+  const vision = await mod.FilesetResolver.forVisionTasks(new URL('vendor/mediapipe/wasm/', base).href);
+  const model = new URL('vendor/mediapipe/hand_landmarker.task', base).href;
+  return { HandLandmarker: mod.HandLandmarker, vision, model };
 }
-let mpReady = null;
+async function createHandLandmarker() {
+  if (!visionReady) visionReady = loadVision();
+  let v;
+  try { v = await visionReady; }
+  catch (e) { visionReady = null; throw e; }
+  const make = (delegate) => v.HandLandmarker.createFromOptions(v.vision, {
+    baseOptions: { modelAssetPath: v.model, delegate },
+    runningMode: 'VIDEO', numHands: 2,
+    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
+  try { return await make('CPU'); }
+  catch (e1) {
+    try { return await make('GPU'); }
+    catch (e2) { throw e1; }
+  }
+}
 async function startGesture() {
   if (camOn) return;
   try {
-    if (!navigator.mediaDevices) throw new Error('Camera access is unavailable here. Open this page over https or localhost.');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access needs https or localhost. Open this page over https.');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false,
+    });
     video.srcObject = stream;
     video.muted = true; video.playsInline = true;
-    // Chrome can reject play() with AbortError when a newer load request supersedes it.
-    // The stream is already attached, so tolerate that case and just wait for readiness.
+    video.setAttribute('playsinline', '');
     try { await video.play(); }
-    catch (e) { if (e && e.name === 'AbortError') { /* stream still attached; ignore */ } else throw e; }
-    if (video.readyState < 1) {
+    catch (e) { if (e && e.name === 'AbortError') { /* stream attached; wait for frames below */ } else throw e; }
+    if (video.readyState < 2) {
       await new Promise((resolve, reject) => {
-        const to = setTimeout(() => reject(new Error('Camera stream did not become ready')), 5000);
-        video.addEventListener('loadedmetadata', () => { clearTimeout(to); resolve(); }, { once: true });
+        const to = setTimeout(() => reject(new Error('Camera stream did not become ready')), 8000);
+        const ok = () => { clearTimeout(to); resolve(); };
+        video.addEventListener('loadeddata', ok, { once: true });
+        video.addEventListener('canplay', ok, { once: true });
       });
     }
-    if (!hands) {
-      if (!window.Hands) throw new Error('The gesture engine failed to load. Please refresh the page.');
-      if (!mpReady) mpReady = preloadMediaPipe();
-      try { await mpReady; } catch (e) { mpReady = null; throw e; }
-      hands = new window.Hands({ locateFile: (f) => mpBlob[f] || (MP_BASE + f) });
-      hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      hands.onResults(onHands);
-      try { await hands.initialize(); }
-      catch (e) {
-        // Engine init failed once — retry with a fresh instance (usually an interrupted wasm compile).
-        try { hands.close && hands.close(); } catch (_) {}
-        hands = null;
-        const h2 = new window.Hands({ locateFile: (f) => mpBlob[f] || (MP_BASE + f) });
-        h2.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-        h2.onResults(onHands);
-        await h2.initialize();
-        hands = h2;
-      }
-    }
+    if (!handLandmarker) handLandmarker = await createHandLandmarker();
     camOn = true; sendErr = 0;
     $('#cam-off').style.display = 'none'; $('#cam-gest').style.display = ''; $('#b-gesture').classList.add('on'); $('#b-gesture').textContent = 'Stop Gestures';
     $('#legend').classList.remove('hide');
@@ -717,7 +705,7 @@ async function startGesture() {
       : (e && e.name === 'NotFoundError') ? 'No camera was detected on this device.'
       : (e && e.name === 'NotReadableError') ? 'Your camera is in use by another app. Close it and try again.'
       : 'Gesture setup failed: ' + (e && e.message ? e.message : e);
-    $('#cam-off').innerHTML = '<div><b>⚠️</b>' + msg + '<br/>Click to retry · or just use your mouse</div>';
+    $('#cam-off').innerHTML = '<div><b>⚠️</b>' + msg + '<br/>Click to retry · or use your mouse / touch</div>';
     console.error('[gesture]', e);
     stopGesture();
     $('#cam-off').style.display = 'grid';
@@ -731,12 +719,17 @@ function stopGesture() {
   scatter(false);
 }
 let sendErr = 0;
-async function detect() {
-  if (!camOn || handsBusy || !hands || video.readyState < 2) return;
+function detect() {
+  if (!camOn || handsBusy || !handLandmarker || video.readyState < 2) return;
   handsBusy = true; const t0 = performance.now();
-  try { await hands.send({ image: video }); sendErr = 0; }
-  catch (e) { if (++sendErr === 3) { console.error('[gesture] send failed', e); toast('Gesture tracking hit an error. Please refresh the page.'); } }
-  latMs = performance.now() - t0; handsBusy = false;
+  try {
+    lastTs = Math.max(Math.round(t0), lastTs + 1);
+    onHands(handLandmarker.detectForVideo(video, lastTs));
+    latMs = performance.now() - t0; sendErr = 0;
+  } catch (e) {
+    if (++sendErr === 3) { console.error('[gesture] detect failed', e); toast('Gesture tracking hit an error. Please refresh the page.'); }
+  }
+  handsBusy = false;
 }
 function classify(lm) {
   const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
@@ -760,7 +753,7 @@ const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,
 function onHands(res) {
   const W = overlay.width = video.videoWidth || 640, H = overlay.height = video.videoHeight || 480;
   octx.clearRect(0, 0, W, H);
-  const list = res.multiHandLandmarks || [];
+  const list = res.landmarks || res.multiHandLandmarks || [];
   const info = list.map(classify);
   octx.lineWidth = 3; octx.strokeStyle = 'rgba(255,220,150,.85)'; octx.fillStyle = '#fff';
   list.forEach((lm) => {
@@ -1150,11 +1143,14 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'arrowleft') S.rotVel -= 1.4;
   else if (k === 'arrowright') S.rotVel += 1.4;
 });
-window.addEventListener('resize', () => {
+function onViewportResize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   bloom.setSize(w, h); fitCamera();
-});
+}
+window.addEventListener('resize', onViewportResize);
+window.addEventListener('orientationchange', () => setTimeout(onViewportResize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
 // drag & drop upload
 window.addEventListener('dragover', (e) => { e.preventDefault(); $('#drop').classList.add('on'); });
 window.addEventListener('dragleave', (e) => { if (e.target === document.documentElement || e.target === document.body) $('#drop').classList.remove('on'); });
@@ -1283,7 +1279,7 @@ function tick(now) {
     hud.cpu.textContent = clamp((avgCpu / 16.7) * 100, 0, 100).toFixed(0) + '%';
     hud.gpu.textContent = clamp(((avgFrame - avgCpu) / 16.7) * 100, 1, 99).toFixed(0) + '%';
     hud.lat.textContent = camOn ? latMs.toFixed(0) + 'ms' : 'N/A';
-    if (S.params.autoQuality && fps < 30) { lowFpsTime += fpsAcc; if (lowFpsTime > 4) { const opts = [20000, 50000, 90000, 140000]; const i = opts.indexOf(S.params.particles); if (i > 0) { S.params.particles = opts[i - 1]; pGeo.setDrawRange(0, S.params.particles); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, i > 1 ? 2 : 1)); composer.setPixelRatio(renderer.getPixelRatio()); syncPanel(); toast('Particles reduced automatically to stay smooth'); } lowFpsTime = 0; } }
+    if (S.params.autoQuality && fps < 30) { lowFpsTime += fpsAcc; if (lowFpsTime > 4) { const opts = [20000, 50000, 90000, 140000]; const i = opts.indexOf(S.params.particles); if (i > 0) { S.params.particles = opts[i - 1]; pGeo.setDrawRange(0, S.params.particles); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, i > 1 ? MAX_DPR : 1)); composer.setPixelRatio(renderer.getPixelRatio()); syncPanel(); toast('Particles reduced automatically to stay smooth'); } lowFpsTime = 0; } }
     else lowFpsTime = 0;
     fpsAcc = 0; fpsN = 0; cpuAcc = 0; frameAcc = 0;
   }
