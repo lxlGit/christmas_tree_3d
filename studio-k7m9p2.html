@@ -72,6 +72,7 @@
   .pill.gold:hover { filter: brightness(1.07); color: #2b2110; background: linear-gradient(180deg, #f6e2b1, #dcbd78); }
   .pill.badge { cursor: default; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-2); border-color: rgba(233,205,143,.34); background: rgba(233,205,143,.08); }
   .pill.badge:hover { color: var(--gold-2); background: rgba(233,205,143,.08); border-color: rgba(233,205,143,.34); }
+  #b-mobile-menu { display: none; }
   .pill.badge.paid { color: #2b2110; background: linear-gradient(180deg, #f2dba5, #d9b971); border-color: transparent; font-weight: 600; }
 
   /* hero copy */
@@ -263,18 +264,31 @@
     #wm { left: 14px; bottom: 76px; font-size: 10px; }
   }
   @media (max-width: 600px) {
-    #topbar { top: calc(10px + env(safe-area-inset-top, 0px)); }
+    #topbar { top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: calc(12px + env(safe-area-inset-right, 0px)); }
     #brand .cn { font-size: 17px; }
-    #topbtns { max-width: 190px; }
+    #brand .en { display: none; }
+    #b-mobile-menu { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; font-size: 17px; border-radius: 12px; }
+    #topbtns { display: none; position: absolute; top: calc(50px + env(safe-area-inset-top, 0px)); right: 0; flex-direction: column; align-items: stretch; gap: 6px; width: 176px; padding: 10px; border-radius: 12px; background: rgba(9,20,16,.94); border: 1px solid var(--panel-line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 16px 50px rgba(0,0,0,.6); z-index: 30; }
+    #topbtns.open { display: flex; }
+    #topbtns .pill { width: 100%; text-align: center; padding: 11px 10px; font-size: 11.5px; }
     .pill { padding: 8px 9px; font-size: 10px; }
-    #navwrap { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-    #nav button { width: 44px; min-height: 46px; font-size: 8px; padding: 8px 0 7px; }
-    #cam { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); width: 112px; }
+    #navwrap { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 16px); }
+    #nav { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #nav button { flex: 0 0 44px; width: 44px; min-height: 46px; font-size: 8px; padding: 8px 0 7px; letter-spacing: 0; }
+    #cam { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: 108px; }
+    #cam.big, #cam.error { width: 190px; }
+    #cam .off { font-size: 9.5px; line-height: 1.5; letter-spacing: 0; padding: 0 8px; }
+    #cam .off b { font-size: 15px; margin-bottom: 3px; }
+    #cam .off .cam-hint { display: none; }
     #panel { top: calc(66px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); width: min(264px, calc(100vw - 16px)); max-height: calc(100dvh - 76px - 150px - env(safe-area-inset-bottom, 0px)); }
-    #hero { top: 15vh; }
-    #hero h1 { font-size: 25px; line-height: 1.2; }
-    #hero .cta { padding: 13px 18px; font-size: 12px; }
-    #toast { top: calc(66px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 28px); white-space: normal; text-align: center; }
+    #hero { left: 16px; right: 16px; top: calc(76px + env(safe-area-inset-top, 0px)); max-width: none; }
+    #hero .eyebrow { display: none; }
+    #hero h1 { font-size: 22px; line-height: 1.25; }
+    #hero .cta { padding: 11px 16px; font-size: 11px; }
+    #toast { top: calc(62px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 28px); white-space: normal; text-align: center; }
+    #wm { left: 12px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); font-size: 8px; max-width: 52vw; overflow: hidden; white-space: nowrap; }
+    #modal { padding: 14px; }
+    #modal .box { max-height: calc(100dvh - 32px); overflow-y: auto; }
     #focuscap { bottom: 18vh; }
     #legal { display: none; }
   }
@@ -304,6 +318,7 @@
         <span>CPU <b id="h-cpu">--</b></span>
         <span>Latency <b id="h-lat">--</b></span>
       </div>
+      <button class="pill" id="b-mobile-menu" aria-label="Menu" aria-expanded="false">☰</button>
       <div id="topbtns">
         <span class="pill badge paid" id="edition-badge">Full Edition Unlocked</span>
         <button class="pill" id="b-gesture">Gesture Control</button>
@@ -351,7 +366,7 @@
     <canvas id="cam-overlay"></canvas>
     <div class="gest" id="cam-gest" style="display:none">—</div>
     <div class="tip" id="cam-tip">Camera · Gesture Control</div>
-    <div class="off" id="cam-off"><div><b>✋</b>Click to enable gesture control<br/>or simply use your mouse / touch</div></div>
+    <div class="off" id="cam-off"><div><b>✋</b><span class="cam-main">Tap to start gestures</span><br/><span class="cam-hint">or drag the tree with your finger</span></div></div>
   </div>
 
   <div id="legal"><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a><a href="refund.html">Refund Policy</a></div>

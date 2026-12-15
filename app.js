@@ -590,7 +590,7 @@ function setShape(i, silent) {
   if (!silent) toast(SHAPES[i].name);
 }
 function scatter(on) { S.spreadTarget = on ? 1 : 0; }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1700); }
+function toast(msg, ms = 1700) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
 
 /* ---------------------------------------------------------------- Photo focus */
 const focusGroup = new THREE.Group(); scene.add(focusGroup);
@@ -647,7 +647,20 @@ function updateFocus(dt) {
    used a worker, which fails on many mobile browsers. All assets here are local
    and the CPU delegate keeps it working on iOS Safari and Android Chrome. */
 const video = $('#cam-video'), overlay = $('#cam-overlay'), octx = overlay.getContext('2d');
+const CAM_OFF_HTML = $('#cam-off').innerHTML;
 let handLandmarker = null, camOn = false, handsBusy = false, latMs = 0, lastTs = 0, visionReady = null;
+
+function showCamError(msg, ms = 3500) {
+  const off = $('#cam-off');
+  off.textContent = '';
+  const wrap = document.createElement('div');
+  const icon = document.createElement('b'); icon.textContent = '⚠️';
+  wrap.appendChild(icon);
+  wrap.appendChild(document.createTextNode(msg + ' · Tap to retry'));
+  off.appendChild(wrap);
+  $('#cam').classList.add('error');
+  toast(msg, ms);
+}
 const G = { gesture: 'none', buf: [], cooldown: 0, pinch0: 0, zoom0: 1, handX: 0, lastDiscrete: '', stable: 0 };
 const GESTURE_NAME = { none: '—', open: 'Open · Scatter', fist: 'Fist · Gather', victory: 'Peace · Next shape', three: 'Three · Previous shape', point: 'Point · Zoom in', pinch: 'Pinch · Zoom', thumb: '—', six: 'Shaka · Music', rock: 'Rock · Open a photo' };
 
@@ -678,7 +691,14 @@ async function createHandLandmarker() {
 async function startGesture() {
   if (camOn) return;
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access needs https or localhost. Open this page over https.');
+    // Instagram / Facebook / WeChat in-app browsers on iOS block getUserMedia.
+    // Tell the user to open the page in a real browser instead of failing silently.
+    const ua = navigator.userAgent || '';
+    if (/Instagram|FBAV|FB_IAB|Messenger|MicroMessenger|WeChat|LINE|Twitter|Telegram/i.test(ua)) {
+      showCamError('Camera is blocked in this in-app browser. Open in Safari or Chrome to use gestures.', 6000);
+      return;
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera access needs https or localhost. Open this page over https.');
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false,
     });
@@ -695,19 +715,24 @@ async function startGesture() {
         video.addEventListener('canplay', ok, { once: true });
       });
     }
-    if (!handLandmarker) handLandmarker = await createHandLandmarker();
+    if (!handLandmarker) {
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Gesture model took too long to load')), 25000));
+      handLandmarker = await Promise.race([createHandLandmarker(), timeout]);
+    }
     camOn = true; sendErr = 0;
+    $('#cam').classList.remove('error');
+    $('#cam-off').innerHTML = CAM_OFF_HTML;
     $('#cam-off').style.display = 'none'; $('#cam-gest').style.display = ''; $('#b-gesture').classList.add('on'); $('#b-gesture').textContent = 'Stop Gestures';
     $('#legend').classList.remove('hide');
     toast('Gesture control is live');
   } catch (e) {
-    const msg = (e && e.name === 'NotAllowedError') ? 'Camera permission was denied. Allow it from the address bar.'
-      : (e && e.name === 'NotFoundError') ? 'No camera was detected on this device.'
-      : (e && e.name === 'NotReadableError') ? 'Your camera is in use by another app. Close it and try again.'
+    const msg = (e && e.name === 'NotAllowedError') ? 'Camera permission denied. Allow camera access in your browser settings.'
+      : (e && e.name === 'NotFoundError') ? 'No camera found on this device.'
+      : (e && e.name === 'NotReadableError') ? 'Camera is in use by another app. Close it and try again.'
       : 'Gesture setup failed: ' + (e && e.message ? e.message : e);
-    $('#cam-off').innerHTML = '<div><b>⚠️</b>' + msg + '<br/>Click to retry · or use your mouse / touch</div>';
     console.error('[gesture]', e);
     stopGesture();
+    showCamError(msg);
     $('#cam-off').style.display = 'grid';
   }
 }
@@ -1110,6 +1135,17 @@ function injectEditionUI() {
 }
 
 /* ---------------------------------------------------------------- Events */
+const mMenu = $('#b-mobile-menu');
+if (mMenu) {
+  const setMenu = (open) => {
+    $('#topbtns').classList.toggle('open', open);
+    mMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    mMenu.textContent = open ? '✕' : '☰';
+  };
+  mMenu.addEventListener('click', (e) => { e.stopPropagation(); setMenu(!$('#topbtns').classList.contains('open')); });
+  $('#topbtns').addEventListener('click', (e) => { if (e.target.closest('button')) setMenu(false); });
+  document.addEventListener('click', (e) => { if (!$('#topbtns').contains(e.target) && e.target !== mMenu) setMenu(false); });
+}
 $('#b-panel').onclick = () => { const c = panel.classList.toggle('closed'); $('#b-panel').classList.toggle('on', !c); };
 $('#b-gesture').onclick = () => (camOn ? stopGesture() : startGesture());
 $('#cam-off').onclick = () => startGesture();
